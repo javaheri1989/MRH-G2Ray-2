@@ -407,22 +407,27 @@ EOF
 )"
 
   log "Creating Hetzner server ..."
-  local create_payload create_resp ip status
+  local create_payload create_resp ip status ssh_key_name
+  ssh_key_name="${HETZNER_SSH_KEY_NAME:-}"
   create_payload="$(jq -n \
     --arg name "$server_hostname" \
     --arg server_type "$SERVER_TYPE" \
     --arg location "$LOCATION" \
     --argjson image "$image_id" \
     --arg userdata "$userdata" \
-    '{
-      name: $name,
-      server_type: $server_type,
-      location: $location,
-      image: $image,
-      start_after_create: true,
-      user_data: $userdata,
-      labels: { role: "pasarguard-node", managed_by: "create-node.sh" }
-    }')"
+    --arg ssh_key_name "$ssh_key_name" \
+    '
+      {
+        name: $name,
+        server_type: $server_type,
+        location: $location,
+        image: $image,
+        start_after_create: true,
+        user_data: $userdata,
+        labels: { role: "pasarguard-node", managed_by: "create-node.sh" }
+      }
+      + (if ($ssh_key_name | length) > 0 then {ssh_keys: [$ssh_key_name]} else {} end)
+    ')"
 
   create_resp="$(htz POST "/servers" -d "$create_payload")"
   CREATED_SERVER_ID="$(echo "$create_resp" | jq -r '.server.id // empty')"
